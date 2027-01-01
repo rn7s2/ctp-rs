@@ -1529,6 +1529,10 @@ pub const THOST_FTDC_TPID_IsDceFutCloseFrozen: u8 = 'm' as u8;
 ///
 /// 是否启用短信验证
 pub const THOST_FTDC_TPID_UseSMSVerify: u8 = 'n' as u8;
+/// TFtdcTradeParamIDType是一个交易系统参数代码类型
+///
+/// 是否启用交易所级别报撤单频率限制
+pub const THOST_FTDC_TPID_IsExchOrderFreq: u8 = 'e' as u8;
 /// TFtdcFileIDType是一个文件标识类型
 ///
 /// 资金数据
@@ -2233,6 +2237,10 @@ pub const THOST_FTDC_PAOS_Send: u8 = '2' as u8;
 ///
 /// 已删除
 pub const THOST_FTDC_PAOS_Deleted: u8 = '3' as u8;
+/// TFtdcParkedOrderStatusType是一个预埋单状态类型
+///
+/// 发送失败
+pub const THOST_FTDC_PAOS_SendFailed: u8 = '4' as u8;
 /// TFtdcVirDealStatusType是一个处理状态类型
 ///
 /// 正在处理
@@ -5477,6 +5485,7 @@ pub enum TraderSpiMsg {
     OnRspSettlementInfoConfirm(Box<SettlementInfoConfirmField>, Box<RspInfoField>, i32, bool),
     OnRspRemoveParkedOrder(Box<RemoveParkedOrderField>, Box<RspInfoField>, i32, bool),
     OnRspRemoveParkedOrderAction(Box<RemoveParkedOrderActionField>, Box<RspInfoField>, i32, bool),
+    OnRspQryMaxOrderVolumeWithPrice(Box<QryMaxOrderVolumeWithPriceField>, Box<RspInfoField>, i32, bool),
     OnRspExecOrderInsert(Box<InputExecOrderField>, Box<RspInfoField>, i32, bool),
     OnRspExecOrderAction(Box<InputExecOrderActionField>, Box<RspInfoField>, i32, bool),
     OnRspForQuoteInsert(Box<InputForQuoteField>, Box<RspInfoField>, i32, bool),
@@ -5635,6 +5644,9 @@ pub enum TraderSpiMsg {
     OnRtnHedgeCfm(Box<HedgeCfmField>),
     OnErrRtnHedgeCfm(Box<InputHedgeCfmField>, Box<RspInfoField>),
     OnErrRtnHedgeCfmAction(Box<HedgeCfmActionField>, Box<RspInfoField>),
+    OnRtnParkedOrder(Box<ParkedOrderField>),
+    OnRtnParkedOrderAction(Box<ParkedOrderActionField>),
+    OnRspQryInstrTradeLimit(Box<InstrTradeLimitField>, Box<RspInfoField>, i32, bool),
 }
 
 pub struct TraderSpi {
@@ -5662,6 +5674,7 @@ pub fn OnRspQryMaxOrderVolume(&self, pQryMaxOrderVolume: QryMaxOrderVolumeField,
 pub fn OnRspSettlementInfoConfirm(&self, pSettlementInfoConfirm: SettlementInfoConfirmField, pRspInfo: RspInfoField, nRequestID: i32, bIsLast: bool) { self.tx.send(TraderSpiMsg::OnRspSettlementInfoConfirm(Box::new(pSettlementInfoConfirm), Box::new(pRspInfo), nRequestID, bIsLast)).ok(); }
 pub fn OnRspRemoveParkedOrder(&self, pRemoveParkedOrder: RemoveParkedOrderField, pRspInfo: RspInfoField, nRequestID: i32, bIsLast: bool) { self.tx.send(TraderSpiMsg::OnRspRemoveParkedOrder(Box::new(pRemoveParkedOrder), Box::new(pRspInfo), nRequestID, bIsLast)).ok(); }
 pub fn OnRspRemoveParkedOrderAction(&self, pRemoveParkedOrderAction: RemoveParkedOrderActionField, pRspInfo: RspInfoField, nRequestID: i32, bIsLast: bool) { self.tx.send(TraderSpiMsg::OnRspRemoveParkedOrderAction(Box::new(pRemoveParkedOrderAction), Box::new(pRspInfo), nRequestID, bIsLast)).ok(); }
+pub fn OnRspQryMaxOrderVolumeWithPrice(&self, pQryMaxOrderVolumeWithPrice: QryMaxOrderVolumeWithPriceField, pRspInfo: RspInfoField, nRequestID: i32, bIsLast: bool) { self.tx.send(TraderSpiMsg::OnRspQryMaxOrderVolumeWithPrice(Box::new(pQryMaxOrderVolumeWithPrice), Box::new(pRspInfo), nRequestID, bIsLast)).ok(); }
 pub fn OnRspExecOrderInsert(&self, pInputExecOrder: InputExecOrderField, pRspInfo: RspInfoField, nRequestID: i32, bIsLast: bool) { self.tx.send(TraderSpiMsg::OnRspExecOrderInsert(Box::new(pInputExecOrder), Box::new(pRspInfo), nRequestID, bIsLast)).ok(); }
 pub fn OnRspExecOrderAction(&self, pInputExecOrderAction: InputExecOrderActionField, pRspInfo: RspInfoField, nRequestID: i32, bIsLast: bool) { self.tx.send(TraderSpiMsg::OnRspExecOrderAction(Box::new(pInputExecOrderAction), Box::new(pRspInfo), nRequestID, bIsLast)).ok(); }
 pub fn OnRspForQuoteInsert(&self, pInputForQuote: InputForQuoteField, pRspInfo: RspInfoField, nRequestID: i32, bIsLast: bool) { self.tx.send(TraderSpiMsg::OnRspForQuoteInsert(Box::new(pInputForQuote), Box::new(pRspInfo), nRequestID, bIsLast)).ok(); }
@@ -5820,6 +5833,9 @@ pub fn OnRspQryHedgeCfm(&self, pHedgeCfm: HedgeCfmField, pRspInfo: RspInfoField,
 pub fn OnRtnHedgeCfm(&self, pHedgeCfm: HedgeCfmField) { self.tx.send(TraderSpiMsg::OnRtnHedgeCfm(Box::new(pHedgeCfm))).ok(); }
 pub fn OnErrRtnHedgeCfm(&self, pInputHedgeCfm: InputHedgeCfmField, pRspInfo: RspInfoField) { self.tx.send(TraderSpiMsg::OnErrRtnHedgeCfm(Box::new(pInputHedgeCfm), Box::new(pRspInfo))).ok(); }
 pub fn OnErrRtnHedgeCfmAction(&self, pHedgeCfmAction: HedgeCfmActionField, pRspInfo: RspInfoField) { self.tx.send(TraderSpiMsg::OnErrRtnHedgeCfmAction(Box::new(pHedgeCfmAction), Box::new(pRspInfo))).ok(); }
+pub fn OnRtnParkedOrder(&self, pParkedOrder: ParkedOrderField) { self.tx.send(TraderSpiMsg::OnRtnParkedOrder(Box::new(pParkedOrder))).ok(); }
+pub fn OnRtnParkedOrderAction(&self, pParkedOrderAction: ParkedOrderActionField) { self.tx.send(TraderSpiMsg::OnRtnParkedOrderAction(Box::new(pParkedOrderAction))).ok(); }
+pub fn OnRspQryInstrTradeLimit(&self, pInstrTradeLimit: InstrTradeLimitField, pRspInfo: RspInfoField, nRequestID: i32, bIsLast: bool) { self.tx.send(TraderSpiMsg::OnRspQryInstrTradeLimit(Box::new(pInstrTradeLimit), Box::new(pRspInfo), nRequestID, bIsLast)).ok(); }
 }
 
 #[cxx::bridge]
@@ -5950,6 +5966,7 @@ mod ffi {
         pub fn OnRspSettlementInfoConfirm(&self, pSettlementInfoConfirm: SettlementInfoConfirmField, pRspInfo: RspInfoField, nRequestID: i32, bIsLast: bool);
         pub fn OnRspRemoveParkedOrder(&self, pRemoveParkedOrder: RemoveParkedOrderField, pRspInfo: RspInfoField, nRequestID: i32, bIsLast: bool);
         pub fn OnRspRemoveParkedOrderAction(&self, pRemoveParkedOrderAction: RemoveParkedOrderActionField, pRspInfo: RspInfoField, nRequestID: i32, bIsLast: bool);
+        pub fn OnRspQryMaxOrderVolumeWithPrice(&self, pQryMaxOrderVolumeWithPrice: QryMaxOrderVolumeWithPriceField, pRspInfo: RspInfoField, nRequestID: i32, bIsLast: bool);
         pub fn OnRspExecOrderInsert(&self, pInputExecOrder: InputExecOrderField, pRspInfo: RspInfoField, nRequestID: i32, bIsLast: bool);
         pub fn OnRspExecOrderAction(&self, pInputExecOrderAction: InputExecOrderActionField, pRspInfo: RspInfoField, nRequestID: i32, bIsLast: bool);
         pub fn OnRspForQuoteInsert(&self, pInputForQuote: InputForQuoteField, pRspInfo: RspInfoField, nRequestID: i32, bIsLast: bool);
@@ -6108,6 +6125,9 @@ mod ffi {
         pub fn OnRtnHedgeCfm(&self, pHedgeCfm: HedgeCfmField);
         pub fn OnErrRtnHedgeCfm(&self, pInputHedgeCfm: InputHedgeCfmField, pRspInfo: RspInfoField);
         pub fn OnErrRtnHedgeCfmAction(&self, pHedgeCfmAction: HedgeCfmActionField, pRspInfo: RspInfoField);
+        pub fn OnRtnParkedOrder(&self, pParkedOrder: ParkedOrderField);
+        pub fn OnRtnParkedOrderAction(&self, pParkedOrderAction: ParkedOrderActionField);
+        pub fn OnRspQryInstrTradeLimit(&self, pInstrTradeLimit: InstrTradeLimitField, pRspInfo: RspInfoField, nRequestID: i32, bIsLast: bool);
     }
 
     unsafe extern "C++" {
@@ -6237,6 +6257,8 @@ mod ffi {
         fn ReqRemoveParkedOrder(&self, pRemoveParkedOrder: RemoveParkedOrderField, nRequestID: i32)-> i32;
         /// 请求删除预埋撤单
         fn ReqRemoveParkedOrderAction(&self, pRemoveParkedOrderAction: RemoveParkedOrderActionField, nRequestID: i32)-> i32;
+        /// 根据价格查询最大报单数量请求
+        fn ReqQryMaxOrderVolumeWithPrice(&self, pQryMaxOrderVolumeWithPrice: QryMaxOrderVolumeWithPriceField, nRequestID: i32)-> i32;
         /// 执行宣告录入请求
         fn ReqExecOrderInsert(&self, pInputExecOrder: InputExecOrderField, nRequestID: i32)-> i32;
         /// 执行宣告操作请求
@@ -6449,6 +6471,8 @@ mod ffi {
         fn ReqHedgeCfmAction(&self, pInputHedgeCfmAction: InputHedgeCfmActionField, nRequestID: i32)-> i32;
         /// 套保确认查询请求
         fn ReqQryHedgeCfm(&self, pQryHedgeCfm: QryHedgeCfmField, nRequestID: i32)-> i32;
+        /// 合约交易限制查询请求
+        fn ReqQryInstrTradeLimit(&self, pQryInstrTradeLimit: QryInstrTradeLimitField, nRequestID: i32)-> i32;
     }
 
     /// 信息分发
@@ -20475,6 +20499,44 @@ mod ffi {
         IPAddress: String,
         /// Mac地址
         MacAddress: String,
+    }
+    /// 交易所报撤频率限制
+    #[derive(Debug, Clone, Default)]
+    struct ExchOrderFreqParamField {
+        /// C++ 端传入的整体 Field 是否为 `nullptr`
+        is_null: bool,
+        /// 投资者代码
+        InvestorID: String,
+        /// 交易所代码
+        ExchangeID: String,
+        /// 投机套保标志
+        HedgeFlag: u8,
+        /// 经纪公司代码
+        BrokerID: String,
+        /// 频率限制
+        FreqLimit: i32,
+    }
+    /// 合约交易限制
+    #[derive(Debug, Clone, Default)]
+    struct InstrTradeLimitField {
+        /// C++ 端传入的整体 Field 是否为 `nullptr`
+        is_null: bool,
+        /// 合约代码
+        InstrumentID: String,
+        /// 交易所代码
+        ExchangeID: String,
+        /// 最小开仓手数
+        MinOpenVolume: i32,
+    }
+    /// 合约交易限制查询
+    #[derive(Debug, Clone, Default)]
+    struct QryInstrTradeLimitField {
+        /// C++ 端传入的整体 Field 是否为 `nullptr`
+        is_null: bool,
+        /// 合约代码
+        InstrumentID: String,
+        /// 交易所代码
+        ExchangeID: String,
     }
     /// 前置信息
     #[derive(Debug, Clone, Default)]

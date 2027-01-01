@@ -518,6 +518,9 @@ struct InputSpdApplyActionField;
 struct InputHedgeCfmActionField;
 struct SpdApplyActionField;
 struct HedgeCfmActionField;
+struct ExchOrderFreqParamField;
+struct InstrTradeLimitField;
+struct QryInstrTradeLimitField;
 struct FrontInfoField;
 
 struct MdApi;

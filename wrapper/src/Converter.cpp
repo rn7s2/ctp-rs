@@ -17906,6 +17906,65 @@ HedgeCfmActionField Converter::CThostFtdcHedgeCfmActionFieldToRust(CThostFtdcHed
     return y;
 }
 
+CThostFtdcExchOrderFreqParamField Converter::ExchOrderFreqParamFieldToCpp(ExchOrderFreqParamField x) {
+    CThostFtdcExchOrderFreqParamField y;
+    memset(&y, 0, sizeof(y));
+    strcpy(y.InvestorID, x.InvestorID.c_str());
+    strcpy(y.ExchangeID, x.ExchangeID.c_str());
+    y.HedgeFlag = x.HedgeFlag;
+    strcpy(y.BrokerID, x.BrokerID.c_str());
+    y.FreqLimit = x.FreqLimit;
+    return y;
+}
+
+ExchOrderFreqParamField Converter::CThostFtdcExchOrderFreqParamFieldToRust(CThostFtdcExchOrderFreqParamField* x) {
+    if (x == nullptr)
+        return ExchOrderFreqParamField{.is_null = true};
+    ExchOrderFreqParamField y{};
+    y.InvestorID = Converter::Gb2312ToRustString(x->InvestorID);
+    y.ExchangeID = Converter::Gb2312ToRustString(x->ExchangeID);
+    y.HedgeFlag = x->HedgeFlag;
+    y.BrokerID = Converter::Gb2312ToRustString(x->BrokerID);
+    y.FreqLimit = x->FreqLimit;
+    return y;
+}
+
+CThostFtdcInstrTradeLimitField Converter::InstrTradeLimitFieldToCpp(InstrTradeLimitField x) {
+    CThostFtdcInstrTradeLimitField y;
+    memset(&y, 0, sizeof(y));
+    strcpy(y.InstrumentID, x.InstrumentID.c_str());
+    strcpy(y.ExchangeID, x.ExchangeID.c_str());
+    y.MinOpenVolume = x.MinOpenVolume;
+    return y;
+}
+
+InstrTradeLimitField Converter::CThostFtdcInstrTradeLimitFieldToRust(CThostFtdcInstrTradeLimitField* x) {
+    if (x == nullptr)
+        return InstrTradeLimitField{.is_null = true};
+    InstrTradeLimitField y{};
+    y.InstrumentID = Converter::Gb2312ToRustString(x->InstrumentID);
+    y.ExchangeID = Converter::Gb2312ToRustString(x->ExchangeID);
+    y.MinOpenVolume = x->MinOpenVolume;
+    return y;
+}
+
+CThostFtdcQryInstrTradeLimitField Converter::QryInstrTradeLimitFieldToCpp(QryInstrTradeLimitField x) {
+    CThostFtdcQryInstrTradeLimitField y;
+    memset(&y, 0, sizeof(y));
+    strcpy(y.InstrumentID, x.InstrumentID.c_str());
+    strcpy(y.ExchangeID, x.ExchangeID.c_str());
+    return y;
+}
+
+QryInstrTradeLimitField Converter::CThostFtdcQryInstrTradeLimitFieldToRust(CThostFtdcQryInstrTradeLimitField* x) {
+    if (x == nullptr)
+        return QryInstrTradeLimitField{.is_null = true};
+    QryInstrTradeLimitField y{};
+    y.InstrumentID = Converter::Gb2312ToRustString(x->InstrumentID);
+    y.ExchangeID = Converter::Gb2312ToRustString(x->ExchangeID);
+    return y;
+}
+
 CThostFtdcFrontInfoField Converter::FrontInfoFieldToCpp(FrontInfoField x) {
     CThostFtdcFrontInfoField y;
     memset(&y, 0, sizeof(y));
