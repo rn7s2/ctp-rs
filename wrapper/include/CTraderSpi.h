@@ -4,25 +4,11 @@
 #include "ThostFtdcMdApi.h"
 #include "ThostFtdcTraderApi.h"
 
-#if defined(__APPLE__) && defined(CTP_RS_DARWIN_TRADER_DLOPEN)
-#include "ctp-rs/wrapper/include/DarwinSdkShim.h"
-// On the macOS-dlopen build the dylib's vtable was compiled against the pinned
-// darwin SDK (155 SPI methods), so inheriting CTraderSpi from the
-// linux-shaped CThostFtdcTraderSpi (178 methods) would misalign every slot
-// past the first divergence (linux SPI index 4). The shim's vtable
-// layout matches what the dylib expects.
-#define CTRADERSPI_BASE CThostFtdcTraderSpiDarwinShim
-#define CTP_RS_HAS_LINUX_ONLY_SPI 0
-#else
-#define CTRADERSPI_BASE CThostFtdcTraderSpi
-#define CTP_RS_HAS_LINUX_ONLY_SPI 1
-#endif
-
 
 #include "rust/cxx.h"
 #include <cstdint>
 
-class CTraderSpi : public CTRADERSPI_BASE
+class CTraderSpi : public CThostFtdcTraderSpi
 {
 public:
     explicit CTraderSpi(rust::Box<TraderSpi> gateway);
@@ -31,9 +17,7 @@ public:
     void OnFrontDisconnected(int32_t nReason) override;
     void OnHeartBeatWarning(int32_t nTimeLapse) override;
     void OnRspAuthenticate(CThostFtdcRspAuthenticateField* pRspAuthenticateField, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
-#if CTP_RS_HAS_LINUX_ONLY_SPI
     void OnRtnPrivateSeqNo(int32_t nSeqNo) override;
-#endif
     void OnRspUserLogin(CThostFtdcRspUserLoginField* pRspUserLogin, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
     void OnRspUserLogout(CThostFtdcUserLogoutField* pUserLogout, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
     void OnRspUserPasswordUpdate(CThostFtdcUserPasswordUpdateField* pUserPasswordUpdate, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
@@ -49,6 +33,7 @@ public:
     void OnRspSettlementInfoConfirm(CThostFtdcSettlementInfoConfirmField* pSettlementInfoConfirm, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
     void OnRspRemoveParkedOrder(CThostFtdcRemoveParkedOrderField* pRemoveParkedOrder, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
     void OnRspRemoveParkedOrderAction(CThostFtdcRemoveParkedOrderActionField* pRemoveParkedOrderAction, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
+    void OnRspQryMaxOrderVolumeWithPrice(CThostFtdcQryMaxOrderVolumeWithPriceField* pQryMaxOrderVolumeWithPrice, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
     void OnRspExecOrderInsert(CThostFtdcInputExecOrderField* pInputExecOrder, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
     void OnRspExecOrderAction(CThostFtdcInputExecOrderActionField* pInputExecOrderAction, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
     void OnRspForQuoteInsert(CThostFtdcInputForQuoteField* pInputForQuote, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
@@ -66,9 +51,7 @@ public:
     void OnRspQryTradingCode(CThostFtdcTradingCodeField* pTradingCode, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
     void OnRspQryInstrumentMarginRate(CThostFtdcInstrumentMarginRateField* pInstrumentMarginRate, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
     void OnRspQryInstrumentCommissionRate(CThostFtdcInstrumentCommissionRateField* pInstrumentCommissionRate, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
-#if CTP_RS_HAS_LINUX_ONLY_SPI
     void OnRspQryUserSession(CThostFtdcUserSessionField* pUserSession, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
-#endif
     void OnRspQryExchange(CThostFtdcExchangeField* pExchange, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
     void OnRspQryProduct(CThostFtdcProductField* pProduct, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
     void OnRspQryInstrument(CThostFtdcInstrumentField* pInstrument, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
@@ -188,7 +171,6 @@ public:
     void OnRspQryRULEInterParameter(CThostFtdcRULEInterParameterField* pRULEInterParameter, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
     void OnRspQryInvestorProdRULEMargin(CThostFtdcInvestorProdRULEMarginField* pInvestorProdRULEMargin, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
     void OnRspQryInvestorPortfSetting(CThostFtdcInvestorPortfSettingField* pInvestorPortfSetting, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
-#if CTP_RS_HAS_LINUX_ONLY_SPI
     void OnRspQryInvestorInfoCommRec(CThostFtdcInvestorInfoCommRecField* pInvestorInfoCommRec, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
     void OnRspQryCombLeg(CThostFtdcCombLegField* pCombLeg, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
     void OnRspOffsetSetting(CThostFtdcInputOffsetSettingField* pInputOffsetSetting, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
@@ -210,7 +192,9 @@ public:
     void OnRtnHedgeCfm(CThostFtdcHedgeCfmField* pHedgeCfm) override;
     void OnErrRtnHedgeCfm(CThostFtdcInputHedgeCfmField* pInputHedgeCfm, CThostFtdcRspInfoField* pRspInfo) override;
     void OnErrRtnHedgeCfmAction(CThostFtdcHedgeCfmActionField* pHedgeCfmAction, CThostFtdcRspInfoField* pRspInfo) override;
-#endif
+    void OnRtnParkedOrder(CThostFtdcParkedOrderField* pParkedOrder) override;
+    void OnRtnParkedOrderAction(CThostFtdcParkedOrderActionField* pParkedOrderAction) override;
+    void OnRspQryInstrTradeLimit(CThostFtdcInstrTradeLimitField* pInstrTradeLimit, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) override;
 
 private:
     rust::Box<TraderSpi> gateway;

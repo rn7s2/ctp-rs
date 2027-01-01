@@ -1,40 +1,10 @@
 #include "ctp-rs/wrapper/include/TraderApi.h"
 #include "ctp-rs/wrapper/include/Converter.h"
 
-// On the macOS-dlopen build the api pointer is typed as the darwin shim
-// (CThostFtdcTraderApiDarwinShim) so vtable indices match the dylib's
-// compile-time view. The 15 methods linux added but the pinned darwin
-// SDK lacks (RegisterWechatUserSystemInfo, SubmitWechatUserSystemInfo, ReqQryUserSession, ReqQryInvestorInfoCommRec, ReqQryCombLeg, ReqOffsetSetting, ReqCancelOffsetSetting, ReqQryOffsetSetting, ReqGenSMSCode, ReqSpdApply, ReqSpdApplyAction, ReqQrySpdApply, ReqHedgeCfm, ReqHedgeCfmAction, ReqQryHedgeCfm)
-// aren't in the shim's vtable at all — calling them would not link. Their
-// bodies are gated with this macro so they short-circuit to -1 ("not
-// supported") on the macOS-dlopen build.
-#if defined(__APPLE__) && defined(CTP_RS_DARWIN_TRADER_DLOPEN)
-#define CTP_RS_LINUX_ONLY_API 0
-#else
-#define CTP_RS_LINUX_ONLY_API 1
-#endif
-
-#if defined(__APPLE__) && defined(CTP_RS_DARWIN_TRADER_DLOPEN)
-// Implemented in TraderApiDarwinShim.cpp. On macOS the trader-side library is
-// the embedded framework dylib, so CreateFtdcTraderApi/GetApiVersion are
-// resolved through the runtime shim rather than the static class methods.
-extern "C" void* CtpRsDarwinCreateFtdcTraderApi(const char*, bool);
-extern "C" const char* CtpRsDarwinGetTraderApiVersion();
-#endif
-
 TraderApi::TraderApi(rust::Box<TraderSpi> gateway, rust::String flow_path, bool is_production_mode) {
     spi = new CTraderSpi(std::move(gateway));
-#if defined(__APPLE__) && defined(CTP_RS_DARWIN_TRADER_DLOPEN)
-    // Cast to the darwin-shaped shim base — this gives the compiler a vtable
-    // layout that matches the dlopened dylib's compile-time view, so every
-    // virtual call dispatches to the correct slot. See DarwinSdkShim.h.
-    api = static_cast<CtpRsTraderApiBase*>(
-        CtpRsDarwinCreateFtdcTraderApi(flow_path.c_str(), is_production_mode));
-    api->RegisterSpi(spi);
-#else
     api = CThostFtdcTraderApi::CreateFtdcTraderApi(flow_path.c_str(), is_production_mode);
     api->RegisterSpi(spi);
-#endif
 }
 
 TraderApi::~TraderApi() {
@@ -58,12 +28,8 @@ FrontInfoField TraderApi::GetFrontInfo() const {
 }
 
 rust::String TraderApi::GetApiVersion() const {
-#if defined(__APPLE__) && defined(CTP_RS_DARWIN_TRADER_DLOPEN)
-    return CtpRsDarwinGetTraderApiVersion();
-#else
     return api->GetApiVersion(
     );
-#endif
 }
 
 void TraderApi::Init() const {
@@ -101,17 +67,10 @@ void TraderApi::RegisterFensUserInfo(FensUserInfoField pFensUserInfo) const {
 }
 
 void TraderApi::SubscribePrivateTopic(int32_t nResumeType, int32_t nSeqNo) const {
-#if defined(__APPLE__) && defined(CTP_RS_DARWIN_TRADER_DLOPEN)
-    // darwin's SubscribePrivateTopic predates the trailing linux arg(s); drop them.
-    return api->SubscribePrivateTopic(
-        (THOST_TE_RESUME_TYPE)nResumeType
-    );
-#else
     return api->SubscribePrivateTopic(
         (THOST_TE_RESUME_TYPE)nResumeType,
         nSeqNo
     );
-#endif
 }
 
 void TraderApi::SubscribePublicTopic(int32_t nResumeType) const {
@@ -144,49 +103,24 @@ int32_t TraderApi::SubmitUserSystemInfo(UserSystemInfoField pUserSystemInfo) con
 
 int32_t TraderApi::RegisterWechatUserSystemInfo(WechatUserSystemInfoField pUserSystemInfo) const {
     CThostFtdcWechatUserSystemInfoField req(Converter::WechatUserSystemInfoFieldToCpp(pUserSystemInfo));
-#if CTP_RS_LINUX_ONLY_API
     return api->RegisterWechatUserSystemInfo(
         &req
     );
-#else
-    (void)pUserSystemInfo;
-    return -1;
-#endif
 }
 
 int32_t TraderApi::SubmitWechatUserSystemInfo(WechatUserSystemInfoField pUserSystemInfo) const {
     CThostFtdcWechatUserSystemInfoField req(Converter::WechatUserSystemInfoFieldToCpp(pUserSystemInfo));
-#if CTP_RS_LINUX_ONLY_API
     return api->SubmitWechatUserSystemInfo(
         &req
     );
-#else
-    (void)pUserSystemInfo;
-    return -1;
-#endif
 }
 
 int32_t TraderApi::ReqUserLogin(ReqUserLoginField pReqUserLoginField, int32_t nRequestID) const {
     CThostFtdcReqUserLoginField req(Converter::ReqUserLoginFieldToCpp(pReqUserLoginField));
-#if defined(__APPLE__) && defined(CTP_RS_DARWIN_TRADER_DLOPEN)
-    // Darwin's ReqUserLogin takes two extra args (system-info length + 273-byte
-    // blob) because the framework dylib lacks the data-collect helper that the
-    // linux/windows dylibs use to auto-embed terminal info into the wire
-    // payload. We don't ship that helper for darwin, so pass an empty blob —
-    // the call now reaches the right vtable slot with the right argument count
-    // (without this fix it would dispatch to a different darwin method
-    // entirely). The CFFEX-mandated terminal-info content is still missing,
-    // which is why SimNow's front silently drops the resulting login; that's
-    // a server-policy issue separate from the ABI fix and isn't addressed
-    // here.
-    char system_info[273] = {0};
-    return api->ReqUserLogin(&req, nRequestID, 0, system_info);
-#else
     return api->ReqUserLogin(
         &req,
         nRequestID
     );
-#endif
 }
 
 int32_t TraderApi::ReqUserLogout(UserLogoutField pUserLogout, int32_t nRequestID) const {
@@ -320,6 +254,14 @@ int32_t TraderApi::ReqRemoveParkedOrder(RemoveParkedOrderField pRemoveParkedOrde
 int32_t TraderApi::ReqRemoveParkedOrderAction(RemoveParkedOrderActionField pRemoveParkedOrderAction, int32_t nRequestID) const {
     CThostFtdcRemoveParkedOrderActionField req(Converter::RemoveParkedOrderActionFieldToCpp(pRemoveParkedOrderAction));
     return api->ReqRemoveParkedOrderAction(
+        &req,
+        nRequestID
+    );
+}
+
+int32_t TraderApi::ReqQryMaxOrderVolumeWithPrice(QryMaxOrderVolumeWithPriceField pQryMaxOrderVolumeWithPrice, int32_t nRequestID) const {
+    CThostFtdcQryMaxOrderVolumeWithPriceField req(Converter::QryMaxOrderVolumeWithPriceFieldToCpp(pQryMaxOrderVolumeWithPrice));
+    return api->ReqQryMaxOrderVolumeWithPrice(
         &req,
         nRequestID
     );
@@ -463,15 +405,10 @@ int32_t TraderApi::ReqQryInstrumentCommissionRate(QryInstrumentCommissionRateFie
 
 int32_t TraderApi::ReqQryUserSession(QryUserSessionField pQryUserSession, int32_t nRequestID) const {
     CThostFtdcQryUserSessionField req(Converter::QryUserSessionFieldToCpp(pQryUserSession));
-#if CTP_RS_LINUX_ONLY_API
     return api->ReqQryUserSession(
         &req,
         nRequestID
     );
-#else
-    (void)pQryUserSession; (void)nRequestID;
-    return -1;
-#endif
 }
 
 int32_t TraderApi::ReqQryExchange(QryExchangeField pQryExchange, int32_t nRequestID) const {
@@ -1084,156 +1021,104 @@ int32_t TraderApi::ReqQryInvestorPortfSetting(QryInvestorPortfSettingField pQryI
 
 int32_t TraderApi::ReqQryInvestorInfoCommRec(QryInvestorInfoCommRecField pQryInvestorInfoCommRec, int32_t nRequestID) const {
     CThostFtdcQryInvestorInfoCommRecField req(Converter::QryInvestorInfoCommRecFieldToCpp(pQryInvestorInfoCommRec));
-#if CTP_RS_LINUX_ONLY_API
     return api->ReqQryInvestorInfoCommRec(
         &req,
         nRequestID
     );
-#else
-    (void)pQryInvestorInfoCommRec; (void)nRequestID;
-    return -1;
-#endif
 }
 
 int32_t TraderApi::ReqQryCombLeg(QryCombLegField pQryCombLeg, int32_t nRequestID) const {
     CThostFtdcQryCombLegField req(Converter::QryCombLegFieldToCpp(pQryCombLeg));
-#if CTP_RS_LINUX_ONLY_API
     return api->ReqQryCombLeg(
         &req,
         nRequestID
     );
-#else
-    (void)pQryCombLeg; (void)nRequestID;
-    return -1;
-#endif
 }
 
 int32_t TraderApi::ReqOffsetSetting(InputOffsetSettingField pInputOffsetSetting, int32_t nRequestID) const {
     CThostFtdcInputOffsetSettingField req(Converter::InputOffsetSettingFieldToCpp(pInputOffsetSetting));
-#if CTP_RS_LINUX_ONLY_API
     return api->ReqOffsetSetting(
         &req,
         nRequestID
     );
-#else
-    (void)pInputOffsetSetting; (void)nRequestID;
-    return -1;
-#endif
 }
 
 int32_t TraderApi::ReqCancelOffsetSetting(InputOffsetSettingField pInputOffsetSetting, int32_t nRequestID) const {
     CThostFtdcInputOffsetSettingField req(Converter::InputOffsetSettingFieldToCpp(pInputOffsetSetting));
-#if CTP_RS_LINUX_ONLY_API
     return api->ReqCancelOffsetSetting(
         &req,
         nRequestID
     );
-#else
-    (void)pInputOffsetSetting; (void)nRequestID;
-    return -1;
-#endif
 }
 
 int32_t TraderApi::ReqQryOffsetSetting(QryOffsetSettingField pQryOffsetSetting, int32_t nRequestID) const {
     CThostFtdcQryOffsetSettingField req(Converter::QryOffsetSettingFieldToCpp(pQryOffsetSetting));
-#if CTP_RS_LINUX_ONLY_API
     return api->ReqQryOffsetSetting(
         &req,
         nRequestID
     );
-#else
-    (void)pQryOffsetSetting; (void)nRequestID;
-    return -1;
-#endif
 }
 
 int32_t TraderApi::ReqGenSMSCode(ReqGenSMSCodeField pReqGenSMSCode, int32_t nRequestID) const {
     CThostFtdcReqGenSMSCodeField req(Converter::ReqGenSMSCodeFieldToCpp(pReqGenSMSCode));
-#if CTP_RS_LINUX_ONLY_API
     return api->ReqGenSMSCode(
         &req,
         nRequestID
     );
-#else
-    (void)pReqGenSMSCode; (void)nRequestID;
-    return -1;
-#endif
 }
 
 int32_t TraderApi::ReqSpdApply(InputSpdApplyField pInputSpdApply, int32_t nRequestID) const {
     CThostFtdcInputSpdApplyField req(Converter::InputSpdApplyFieldToCpp(pInputSpdApply));
-#if CTP_RS_LINUX_ONLY_API
     return api->ReqSpdApply(
         &req,
         nRequestID
     );
-#else
-    (void)pInputSpdApply; (void)nRequestID;
-    return -1;
-#endif
 }
 
 int32_t TraderApi::ReqSpdApplyAction(InputSpdApplyActionField pInputSpdApplyAction, int32_t nRequestID) const {
     CThostFtdcInputSpdApplyActionField req(Converter::InputSpdApplyActionFieldToCpp(pInputSpdApplyAction));
-#if CTP_RS_LINUX_ONLY_API
     return api->ReqSpdApplyAction(
         &req,
         nRequestID
     );
-#else
-    (void)pInputSpdApplyAction; (void)nRequestID;
-    return -1;
-#endif
 }
 
 int32_t TraderApi::ReqQrySpdApply(QrySpdApplyField pQrySpdApply, int32_t nRequestID) const {
     CThostFtdcQrySpdApplyField req(Converter::QrySpdApplyFieldToCpp(pQrySpdApply));
-#if CTP_RS_LINUX_ONLY_API
     return api->ReqQrySpdApply(
         &req,
         nRequestID
     );
-#else
-    (void)pQrySpdApply; (void)nRequestID;
-    return -1;
-#endif
 }
 
 int32_t TraderApi::ReqHedgeCfm(InputHedgeCfmField pInputHedgeCfm, int32_t nRequestID) const {
     CThostFtdcInputHedgeCfmField req(Converter::InputHedgeCfmFieldToCpp(pInputHedgeCfm));
-#if CTP_RS_LINUX_ONLY_API
     return api->ReqHedgeCfm(
         &req,
         nRequestID
     );
-#else
-    (void)pInputHedgeCfm; (void)nRequestID;
-    return -1;
-#endif
 }
 
 int32_t TraderApi::ReqHedgeCfmAction(InputHedgeCfmActionField pInputHedgeCfmAction, int32_t nRequestID) const {
     CThostFtdcInputHedgeCfmActionField req(Converter::InputHedgeCfmActionFieldToCpp(pInputHedgeCfmAction));
-#if CTP_RS_LINUX_ONLY_API
     return api->ReqHedgeCfmAction(
         &req,
         nRequestID
     );
-#else
-    (void)pInputHedgeCfmAction; (void)nRequestID;
-    return -1;
-#endif
 }
 
 int32_t TraderApi::ReqQryHedgeCfm(QryHedgeCfmField pQryHedgeCfm, int32_t nRequestID) const {
     CThostFtdcQryHedgeCfmField req(Converter::QryHedgeCfmFieldToCpp(pQryHedgeCfm));
-#if CTP_RS_LINUX_ONLY_API
     return api->ReqQryHedgeCfm(
         &req,
         nRequestID
     );
-#else
-    (void)pQryHedgeCfm; (void)nRequestID;
-    return -1;
-#endif
+}
+
+int32_t TraderApi::ReqQryInstrTradeLimit(QryInstrTradeLimitField pQryInstrTradeLimit, int32_t nRequestID) const {
+    CThostFtdcQryInstrTradeLimitField req(Converter::QryInstrTradeLimitFieldToCpp(pQryInstrTradeLimit));
+    return api->ReqQryInstrTradeLimit(
+        &req,
+        nRequestID
+    );
 }

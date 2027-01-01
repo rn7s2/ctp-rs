@@ -5,13 +5,13 @@
 [![Crate](https://img.shields.io/crates/v/ctp-rs.svg)](https://crates.io/crates/ctp-rs)
 [![API](https://docs.rs/ctp-rs/badge.svg)](https://docs.rs/ctp-rs)
 
-CTP 期货接口的安全、符合 Rust 惯用法的绑定。支持 Windows、Linux 与 macOS 三平台。
+CTP 期货接口的安全、符合 Rust 惯用法的绑定。支持 Windows 与 Linux 两个平台。
 
-Safe & idiomatic Rust bindings for CTP — cross-platform (Windows / Linux / macOS).
+Safe & idiomatic Rust bindings for CTP — cross-platform (Windows / Linux).
 
 ## 特性
 
-- **跨平台**：支持 Windows、Linux（x86_64）与 macOS（Apple Silicon / x86_64）
+- **跨平台**：支持 Windows 与 Linux（x86_64）
 - **安全 API**：所有接口均采用 Rust 字符串与所有权语义，字符串编码自动转换，消除 C++ 裸指针风险
 - **基于 channel 的消息传递**：SPI 回调通过标准库 `mpsc::channel` 传递，可与异步运行时或多线程程序无缝集成
 
@@ -24,7 +24,7 @@ cargo add ctp-rs
 ```
 
 发布在 `crates.io` 的包采用 SemVer 版本号系统。\
-底层绑定的 CTP C++ 版本号被包含在 build meta 中，如 `0.2.1+ctp.6.7.11.darwin.6.7.7`：Windows/Linux 跟随上游，macOS 使用上游目前最新的 darwin SDK。
+底层绑定的 CTP C++ 版本号被包含在 build meta 中，如 `0.5.0+ctp.6.7.16`。
 
 ## 示例
 
@@ -169,7 +169,7 @@ fn main() {
 
 ## 平台行为
 
-三平台均使用预编译的真实 CTP 动态库。Windows/Linux 是 `.dll`/`.so`，与可执行文件并排部署；macOS 是嵌入到二进制中的 framework dylib，详见下方 [macOS framework 处理](#macos-framework-处理)。
+两平台均使用预编译的真实 CTP 动态库（Windows `.dll` / Linux `.so`）。`build.rs` 会把它们复制到 `target/<profile>/`，运行时与可执行文件同级；**分发时请把这几个动态库与可执行文件放在同一目录**。
 
 ## 注意事项
 
@@ -188,31 +188,3 @@ fn main() {
   use encoding_rs::GBK;
   let contents = GBK.decode(&bytes).0.to_string();
   ```
-
-### 构建要求
-
-CTP 原生库（headers + macOS framework + Windows `.dll`/`.lib` + Linux `.so`）超过了 `crates.io` 的压缩包体积限制，因此**不随 crate 发布**。`build.rs` 在第一次构建时会从 Cloudflare R2 下载并解压到 `$OUT_DIR/lib/`，同一 `OUT_DIR` 内的后续构建直接复用（`$OUT_DIR` 是按 target/profile/构建脚本哈希区分的，如需强制重新下载，`cargo clean` 即可）。
-
-下载源（约 12 MB）：
-
-- <https://ctp-api.ruiqilei.com/ctp.6.7.11.darwin.6.7.7.zip>
-
-为避免引入额外的 Rust HTTP/zip 构建依赖（多 MB 编译开销，且无法保留 macOS framework 内部的符号链接），`build.rs` 直接调用系统工具完成下载与解压。**首次构建机器需具备**：
-
-| 平台    | 必需                  | 备注                                                                                                |
-| ------- | --------------------- | --------------------------------------------------------------------------------------------------- |
-| macOS   | `curl`、`unzip`       | 系统自带，无需额外安装                                                                              |
-| Linux   | `curl`、`unzip`       | 大部分发行版自带；最小镜像（如 `ubuntu:*-slim`、`debian:*-slim`）需 `apt-get install -y curl unzip` |
-| Windows | `curl.exe`、`tar.exe` | Windows 10 1803+（2018 年 4 月）/ Windows Server 2019+ 自带                                         |
-
-构建机器必须可访问 `ctp-api.ruiqilei.com`。
-
-### macOS framework 处理
-
-macOS 平台的真实 CTP 由 `$OUT_DIR/lib/darwin/` 下的 `thostmduserapi_se.framework` 与 `thosttraderapi_se.framework` 提供（darwin 6.7.7，由 `build.rs` 解压到 `OUT_DIR`）。这两个 framework 的处理方式与 Windows/Linux 上的 `.dll`/`.so` 不同：
-
-- **构建期嵌入**：`build.rs` 把两个 framework 内部的 dylib 字节通过 `.incbin` 拼进 `__DATA,__const` 段，最终二进制是自包含的——不需要把任何 dylib 与可执行文件一起分发。
-- **运行期 `dlopen`**：第一次调用 MdApi/TraderApi 时，会把嵌入的字节写到 `$TMPDIR/ctp-rs.<pid>.<name>.dylib`，再用 `RTLD_NOW | RTLD_LOCAL` 打开。`CreateFtdcMdApi` / `CreateFtdcTraderApi` / `GetApiVersion` 通过 `dlsym` 拿到，其余方法均为虚函数，走 framework 自带的 vtable。
-- **临时再签名**：Gatekeeper 不允许从任意路径 `dlopen`。`build.rs` 会在构建时调用 `codesign --remove-signature` 后再 `codesign --sign -` 做 ad-hoc 签名，最终用户机器上无需再做任何签名操作。
-- **darwin SDK 与 Linux/Windows 不一致**：上游目前 macOS 仅发布到 6.7.7，Linux/Windows 已是 6.7.11。两者的 wire protocol 兼容，但极个别字段或常量可能不同；行为差异请参考 zip 包内 `darwin/thostmduserapi_se.framework/Versions/A/Headers/` 下的实际头文件（解压后位于 `$OUT_DIR/lib/darwin/...`）。
-- **CreateFtdcXxxApi 签名差异**：darwin 的 `CreateFtdcMdApi` / `CreateFtdcTraderApi` 比 Linux 头文件少一个 `bIsProductionMode` 参数，wrapper 内部已自动桥接，对 Rust 侧完全透明。

@@ -1,24 +1,9 @@
 #include "ctp-rs/wrapper/include/MdApi.h"
 #include "ctp-rs/wrapper/include/Converter.h"
 
-#ifdef __APPLE__
-// Both implemented in MdApiDarwinShim.cpp. CreateFtdcMdApi takes only three
-// booleans on darwin (is_production_mode is silently dropped); GetApiVersion
-// is a static class method that we resolve via dlsym at runtime since the
-// dylib is loaded dynamically rather than linked.
-extern "C" void* CtpRsDarwinCreateFtdcMdApi(const char*, bool, bool);
-extern "C" const char* CtpRsDarwinGetMdApiVersion();
-#endif
-
 MdApi::MdApi(rust::Box<MdSpi> gateway, rust::String flow_path, bool is_using_udp, bool is_multicast, bool is_production_mode) {
     spi = new CMdSpi(std::move(gateway));
-#ifdef __APPLE__
-    (void)is_production_mode;
-    api = static_cast<CThostFtdcMdApi*>(
-        CtpRsDarwinCreateFtdcMdApi(flow_path.c_str(), is_using_udp, is_multicast));
-#else
     api = CThostFtdcMdApi::CreateFtdcMdApi(flow_path.c_str(), is_using_udp, is_multicast, is_production_mode);
-#endif
     api->RegisterSpi(spi);
 }
 
@@ -36,12 +21,8 @@ std::unique_ptr<MdApi> CreateMdApi(rust::Box<MdSpi> gateway, rust::String flow_p
 }
 
 rust::String MdApi::GetApiVersion() const {
-#if defined(__APPLE__)
-    return CtpRsDarwinGetMdApiVersion();
-#else
     return api->GetApiVersion(
     );
-#endif
 }
 
 void MdApi::Init() const {

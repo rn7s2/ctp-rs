@@ -1,29 +1,6 @@
 #include "ctp-rs/wrapper/include/CTraderSpi.h"
 #include "ctp-rs/wrapper/include/Converter.h"
 
-#if defined(__APPLE__) && defined(CTP_RS_DARWIN_TRADER_DLOPEN)
-#include <cstring>
-// The pinned darwin SDK lays some structs out shorter than linux (it lacks
-// trailing fields linux later added). The dylib hands us a pointer to its
-// native-sized struct; reading it as the linux-shaped (larger) struct would
-// scan past the dylib's allocation. Copy the darwin-sized bytes into a
-// linux-sized buffer with the new tail zeroed before the converter runs.
-namespace {
-template <typename T>
-inline T widen_from_darwin(T* src, std::size_t darwin_size) {
-    T widened{};
-    if (src != nullptr) {
-        std::memcpy(&widened, src, darwin_size);
-    }
-    return widened;
-}
-constexpr std::size_t kDarwinRspUserLoginSize = 204;
-constexpr std::size_t kDarwinInvestorPositionSize = 472;
-constexpr std::size_t kDarwinTradingAccountSize = 400;
-constexpr std::size_t kDarwinContractBankSize = 121;
-} // namespace
-#endif
-
 CTraderSpi::CTraderSpi(rust::Box<TraderSpi> gateway) : gateway(std::move(gateway)) { }
 
 void CTraderSpi::OnFrontConnected() {
@@ -52,23 +29,15 @@ void CTraderSpi::OnRspAuthenticate(CThostFtdcRspAuthenticateField* pRspAuthentic
     );
 }
 
-#if CTP_RS_HAS_LINUX_ONLY_SPI
 void CTraderSpi::OnRtnPrivateSeqNo(int32_t nSeqNo) {
     this->gateway->OnRtnPrivateSeqNo(
         nSeqNo
     );
 }
 
-#endif
 void CTraderSpi::OnRspUserLogin(CThostFtdcRspUserLoginField* pRspUserLogin, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) {
-#if defined(__APPLE__) && defined(CTP_RS_DARWIN_TRADER_DLOPEN)
-    auto widened = widen_from_darwin(pRspUserLogin, kDarwinRspUserLoginSize);
-    CThostFtdcRspUserLoginField* p = (pRspUserLogin != nullptr) ? &widened : nullptr;
-#else
-    CThostFtdcRspUserLoginField* p = pRspUserLogin;
-#endif
     this->gateway->OnRspUserLogin(
-        Converter::CThostFtdcRspUserLoginFieldToRust(p),
+        Converter::CThostFtdcRspUserLoginFieldToRust(pRspUserLogin),
         Converter::CThostFtdcRspInfoFieldToRust(pRspInfo),
         nRequestID,
         bIsLast
@@ -201,6 +170,15 @@ void CTraderSpi::OnRspRemoveParkedOrderAction(CThostFtdcRemoveParkedOrderActionF
     );
 }
 
+void CTraderSpi::OnRspQryMaxOrderVolumeWithPrice(CThostFtdcQryMaxOrderVolumeWithPriceField* pQryMaxOrderVolumeWithPrice, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) {
+    this->gateway->OnRspQryMaxOrderVolumeWithPrice(
+        Converter::CThostFtdcQryMaxOrderVolumeWithPriceFieldToRust(pQryMaxOrderVolumeWithPrice),
+        Converter::CThostFtdcRspInfoFieldToRust(pRspInfo),
+        nRequestID,
+        bIsLast
+    );
+}
+
 void CTraderSpi::OnRspExecOrderInsert(CThostFtdcInputExecOrderField* pInputExecOrder, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) {
     this->gateway->OnRspExecOrderInsert(
         Converter::CThostFtdcInputExecOrderFieldToRust(pInputExecOrder),
@@ -301,14 +279,8 @@ void CTraderSpi::OnRspQryTrade(CThostFtdcTradeField* pTrade, CThostFtdcRspInfoFi
 }
 
 void CTraderSpi::OnRspQryInvestorPosition(CThostFtdcInvestorPositionField* pInvestorPosition, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) {
-#if defined(__APPLE__) && defined(CTP_RS_DARWIN_TRADER_DLOPEN)
-    auto widened = widen_from_darwin(pInvestorPosition, kDarwinInvestorPositionSize);
-    CThostFtdcInvestorPositionField* p = (pInvestorPosition != nullptr) ? &widened : nullptr;
-#else
-    CThostFtdcInvestorPositionField* p = pInvestorPosition;
-#endif
     this->gateway->OnRspQryInvestorPosition(
-        Converter::CThostFtdcInvestorPositionFieldToRust(p),
+        Converter::CThostFtdcInvestorPositionFieldToRust(pInvestorPosition),
         Converter::CThostFtdcRspInfoFieldToRust(pRspInfo),
         nRequestID,
         bIsLast
@@ -316,14 +288,8 @@ void CTraderSpi::OnRspQryInvestorPosition(CThostFtdcInvestorPositionField* pInve
 }
 
 void CTraderSpi::OnRspQryTradingAccount(CThostFtdcTradingAccountField* pTradingAccount, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) {
-#if defined(__APPLE__) && defined(CTP_RS_DARWIN_TRADER_DLOPEN)
-    auto widened = widen_from_darwin(pTradingAccount, kDarwinTradingAccountSize);
-    CThostFtdcTradingAccountField* p = (pTradingAccount != nullptr) ? &widened : nullptr;
-#else
-    CThostFtdcTradingAccountField* p = pTradingAccount;
-#endif
     this->gateway->OnRspQryTradingAccount(
-        Converter::CThostFtdcTradingAccountFieldToRust(p),
+        Converter::CThostFtdcTradingAccountFieldToRust(pTradingAccount),
         Converter::CThostFtdcRspInfoFieldToRust(pRspInfo),
         nRequestID,
         bIsLast
@@ -366,7 +332,6 @@ void CTraderSpi::OnRspQryInstrumentCommissionRate(CThostFtdcInstrumentCommission
     );
 }
 
-#if CTP_RS_HAS_LINUX_ONLY_SPI
 void CTraderSpi::OnRspQryUserSession(CThostFtdcUserSessionField* pUserSession, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) {
     this->gateway->OnRspQryUserSession(
         Converter::CThostFtdcUserSessionFieldToRust(pUserSession),
@@ -376,7 +341,6 @@ void CTraderSpi::OnRspQryUserSession(CThostFtdcUserSessionField* pUserSession, C
     );
 }
 
-#endif
 void CTraderSpi::OnRspQryExchange(CThostFtdcExchangeField* pExchange, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) {
     this->gateway->OnRspQryExchange(
         Converter::CThostFtdcExchangeFieldToRust(pExchange),
@@ -585,14 +549,8 @@ void CTraderSpi::OnRspQryInstrumentOrderCommRate(CThostFtdcInstrumentOrderCommRa
 }
 
 void CTraderSpi::OnRspQrySecAgentTradingAccount(CThostFtdcTradingAccountField* pTradingAccount, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) {
-#if defined(__APPLE__) && defined(CTP_RS_DARWIN_TRADER_DLOPEN)
-    auto widened = widen_from_darwin(pTradingAccount, kDarwinTradingAccountSize);
-    CThostFtdcTradingAccountField* p = (pTradingAccount != nullptr) ? &widened : nullptr;
-#else
-    CThostFtdcTradingAccountField* p = pTradingAccount;
-#endif
     this->gateway->OnRspQrySecAgentTradingAccount(
-        Converter::CThostFtdcTradingAccountFieldToRust(p),
+        Converter::CThostFtdcTradingAccountFieldToRust(pTradingAccount),
         Converter::CThostFtdcRspInfoFieldToRust(pRspInfo),
         nRequestID,
         bIsLast
@@ -874,14 +832,8 @@ void CTraderSpi::OnErrRtnCombActionInsert(CThostFtdcInputCombActionField* pInput
 }
 
 void CTraderSpi::OnRspQryContractBank(CThostFtdcContractBankField* pContractBank, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) {
-#if defined(__APPLE__) && defined(CTP_RS_DARWIN_TRADER_DLOPEN)
-    auto widened = widen_from_darwin(pContractBank, kDarwinContractBankSize);
-    CThostFtdcContractBankField* p = (pContractBank != nullptr) ? &widened : nullptr;
-#else
-    CThostFtdcContractBankField* p = pContractBank;
-#endif
     this->gateway->OnRspQryContractBank(
-        Converter::CThostFtdcContractBankFieldToRust(p),
+        Converter::CThostFtdcContractBankFieldToRust(pContractBank),
         Converter::CThostFtdcRspInfoFieldToRust(pRspInfo),
         nRequestID,
         bIsLast
@@ -1349,7 +1301,6 @@ void CTraderSpi::OnRspQryInvestorPortfSetting(CThostFtdcInvestorPortfSettingFiel
     );
 }
 
-#if CTP_RS_HAS_LINUX_ONLY_SPI
 void CTraderSpi::OnRspQryInvestorInfoCommRec(CThostFtdcInvestorInfoCommRecField* pInvestorInfoCommRec, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) {
     this->gateway->OnRspQryInvestorInfoCommRec(
         Converter::CThostFtdcInvestorInfoCommRecFieldToRust(pInvestorInfoCommRec),
@@ -1518,4 +1469,23 @@ void CTraderSpi::OnErrRtnHedgeCfmAction(CThostFtdcHedgeCfmActionField* pHedgeCfm
     );
 }
 
-#endif
+void CTraderSpi::OnRtnParkedOrder(CThostFtdcParkedOrderField* pParkedOrder) {
+    this->gateway->OnRtnParkedOrder(
+        Converter::CThostFtdcParkedOrderFieldToRust(pParkedOrder)
+    );
+}
+
+void CTraderSpi::OnRtnParkedOrderAction(CThostFtdcParkedOrderActionField* pParkedOrderAction) {
+    this->gateway->OnRtnParkedOrderAction(
+        Converter::CThostFtdcParkedOrderActionFieldToRust(pParkedOrderAction)
+    );
+}
+
+void CTraderSpi::OnRspQryInstrTradeLimit(CThostFtdcInstrTradeLimitField* pInstrTradeLimit, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) {
+    this->gateway->OnRspQryInstrTradeLimit(
+        Converter::CThostFtdcInstrTradeLimitFieldToRust(pInstrTradeLimit),
+        Converter::CThostFtdcRspInfoFieldToRust(pRspInfo),
+        nRequestID,
+        bIsLast
+    );
+}

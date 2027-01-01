@@ -1,26 +1,6 @@
 #include "ctp-rs/wrapper/include/CMdSpi.h"
 #include "ctp-rs/wrapper/include/Converter.h"
 
-#if defined(__APPLE__)
-#include <cstring>
-// The pinned darwin SDK lays some structs out shorter than linux (it lacks
-// trailing fields linux later added). The dylib hands us a pointer to its
-// native-sized struct; reading it as the linux-shaped (larger) struct would
-// scan past the dylib's allocation. Copy the darwin-sized bytes into a
-// linux-sized buffer with the new tail zeroed before the converter runs.
-namespace {
-template <typename T>
-inline T widen_from_darwin(T* src, std::size_t darwin_size) {
-    T widened{};
-    if (src != nullptr) {
-        std::memcpy(&widened, src, darwin_size);
-    }
-    return widened;
-}
-constexpr std::size_t kDarwinRspUserLoginSize = 204;
-} // namespace
-#endif
-
 CMdSpi::CMdSpi(rust::Box<MdSpi> gateway) : gateway(std::move(gateway)) { }
 
 void CMdSpi::OnFrontConnected() {
@@ -41,14 +21,8 @@ void CMdSpi::OnHeartBeatWarning(int32_t nTimeLapse) {
 }
 
 void CMdSpi::OnRspUserLogin(CThostFtdcRspUserLoginField* pRspUserLogin, CThostFtdcRspInfoField* pRspInfo, int32_t nRequestID, bool bIsLast) {
-#if defined(__APPLE__)
-    auto widened = widen_from_darwin(pRspUserLogin, kDarwinRspUserLoginSize);
-    CThostFtdcRspUserLoginField* p = (pRspUserLogin != nullptr) ? &widened : nullptr;
-#else
-    CThostFtdcRspUserLoginField* p = pRspUserLogin;
-#endif
     this->gateway->OnRspUserLogin(
-        Converter::CThostFtdcRspUserLoginFieldToRust(p),
+        Converter::CThostFtdcRspUserLoginFieldToRust(pRspUserLogin),
         Converter::CThostFtdcRspInfoFieldToRust(pRspInfo),
         nRequestID,
         bIsLast

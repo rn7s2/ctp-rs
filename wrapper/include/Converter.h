@@ -518,6 +518,9 @@ struct InputSpdApplyActionField;
 struct InputHedgeCfmActionField;
 struct SpdApplyActionField;
 struct HedgeCfmActionField;
+struct ExchOrderFreqParamField;
+struct InstrTradeLimitField;
+struct QryInstrTradeLimitField;
 struct FrontInfoField;
 
 #include "ctp-rs/src/lib.rs.h"
@@ -1571,6 +1574,12 @@ public:
     static SpdApplyActionField CThostFtdcSpdApplyActionFieldToRust(CThostFtdcSpdApplyActionField* x);
     static CThostFtdcHedgeCfmActionField HedgeCfmActionFieldToCpp(HedgeCfmActionField x);
     static HedgeCfmActionField CThostFtdcHedgeCfmActionFieldToRust(CThostFtdcHedgeCfmActionField* x);
+    static CThostFtdcExchOrderFreqParamField ExchOrderFreqParamFieldToCpp(ExchOrderFreqParamField x);
+    static ExchOrderFreqParamField CThostFtdcExchOrderFreqParamFieldToRust(CThostFtdcExchOrderFreqParamField* x);
+    static CThostFtdcInstrTradeLimitField InstrTradeLimitFieldToCpp(InstrTradeLimitField x);
+    static InstrTradeLimitField CThostFtdcInstrTradeLimitFieldToRust(CThostFtdcInstrTradeLimitField* x);
+    static CThostFtdcQryInstrTradeLimitField QryInstrTradeLimitFieldToCpp(QryInstrTradeLimitField x);
+    static QryInstrTradeLimitField CThostFtdcQryInstrTradeLimitFieldToRust(CThostFtdcQryInstrTradeLimitField* x);
     static CThostFtdcFrontInfoField FrontInfoFieldToCpp(FrontInfoField x);
     static FrontInfoField CThostFtdcFrontInfoFieldToRust(CThostFtdcFrontInfoField* x);
 };
